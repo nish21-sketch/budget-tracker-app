@@ -10,6 +10,7 @@ import {
 import { fmt, addMonths, daysInMonth, monthLabel } from "@/lib/utils";
 import { isDueInMonth, nextDueAfter } from "@/lib/frequency";
 import ExpenseBreakdown from "./ExpenseBreakdown";
+import LeftThisMonth from "./LeftThisMonth";
 import BillsCard from "./BillsCard";
 import type { BillRow, UpcomingRow } from "./BillsCard";
 
@@ -83,6 +84,7 @@ export default async function DashboardPage({
   const totalSpentAll = cats.reduce((s, c) => s + c.soFar, 0);
   const spendPct = totalPlanAll > 0 ? Math.round((totalSpentAll / totalPlanAll) * 100) : 0;
   const paceDelta = spendPct - timePct;
+  const dayText = elapsed > 0 ? `Day ${elapsed} of ${dim}: ` : "";
 
   const overspendCat = cats.find(
     (c) => c.soFar > Number(c.ideal_plan_amount) && Number(c.ideal_plan_amount) > 0
@@ -261,6 +263,7 @@ export default async function DashboardPage({
               </div>
             </>
           )}
+          <LeftThisMonth cats={cats} currency={currency} />
         </div>
       )}
 
@@ -279,77 +282,49 @@ export default async function DashboardPage({
         </div>
       )}
 
-      <div className="grid-2">
-        <div className="card">
-          <h3>
-            Budget Pace <span className="sub">Are you spending faster than the cycle is passing?</span>
-          </h3>
-          <div className="goal-block">
-            <div className="goal-label">{`Cycle elapsed${elapsed > 0 ? ` · day ${elapsed} of ${dim}` : ""}`}</div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{ width: `${timePct}%`, background: "linear-gradient(90deg,#a5b4fc,#6366f1)" }}
-              />
+      <div className="card">
+        <h3>Smart Insights</h3>
+        <div className="insights">
+          {totalPlanAll > 0 && (
+            <div className={`insight-line ${paceDelta > 15 ? "warn" : ""}`}>
+              {paceDelta > 15
+                ? `⚠️ ${dayText}you've used ${spendPct}% of your budget but only ${timePct}% of the cycle has passed — spending is outpacing time.`
+                : `✅ ${dayText}spending (${spendPct}%) is tracking with how much of the cycle has passed (${timePct}%).`}
             </div>
-          </div>
-          <div className="goal-block">
-            <div className="goal-label">Budget spent</div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{
-                  width: `${Math.min(spendPct, 100)}%`,
-                  background:
-                    paceDelta > 15
-                      ? "linear-gradient(90deg,#fca5a5,#dc2626)"
-                      : "linear-gradient(90deg,#6ee7b7,#16a34a)",
-                }}
-              />
+          )}
+          {overspendCat && (
+            <div className="insight-line warn">
+              {`⚠️ You've gone over plan on ${overspendCat.name} — ${fmt(overspendCat.soFar, currency)} logged vs ${fmt(Number(overspendCat.ideal_plan_amount), currency)} planned.`}
             </div>
-          </div>
-          <div className={`insight-line ${paceDelta > 15 ? "warn" : ""}`} style={{ marginTop: 4 }}>
-            {paceDelta > 15
-              ? `⚠️ You've used ${spendPct}% of your budget but only ${timePct}% of the cycle has passed — spending is outpacing time.`
-              : `✅ Spending (${spendPct}%) is tracking with how much of the cycle has passed (${timePct}%).`}
-          </div>
-        </div>
-
-        <div className="card">
-          <h3>Smart Insights</h3>
-          <div className="insights">
-            {overspendCat && (
-              <div className="insight-line warn">
-                {`⚠️ You've gone over plan on ${overspendCat.name} — ${fmt(overspendCat.soFar, currency)} logged vs ${fmt(Number(overspendCat.ideal_plan_amount), currency)} planned.`}
-              </div>
-            )}
-            {trendPct !== null && (
-              <div className={`insight-line ${trendPct > 15 ? "warn" : ""}`}>
-                {`${trendPct >= 0 ? "📈" : "📉"} ${
-                  isPast
-                    ? `You spent ${fmt(totalSpentAll, currency)} in ${monthLabel(viewing)}`
-                    : `You've spent ${fmt(totalSpentAll, currency)} so far this cycle`
-                } — ${Math.abs(trendPct)}% ${trendPct >= 0 ? "more" : "less"} than you spent in ${monthLabel(prevMonth)} (${fmt(prevTotalSpent, currency)}).`}
-              </div>
-            )}
-            {trendLines.map((t) => (
-              <div key={t.id} className={`insight-line ${t.pct > 0 ? "warn" : ""}`}>
-                {`${t.pct > 0 ? "▲" : "▼"} ${t.name}: ${fmt(t.spent, currency)}${isPast ? "" : " so far"} — ${Math.abs(t.pct)}% ${t.pct > 0 ? "above" : "below"} your ${history.monthCount}-month average (${fmt(Math.round(t.avg), currency)}).`}
-              </div>
-            ))}
-            {forecastReady && (
-              <div className={`insight-line ${projDeltaPct > 0 ? "warn" : ""}`}>
-                {`🔮 At this pace you'll spend about ${fmt(projectedSpend, currency)} by the end of the cycle — ${
-                  projDeltaPct >= 0 ? `${projDeltaPct}% over` : `${Math.abs(projDeltaPct)}% under`
-                } your ${fmt(spendBudget, currency)} budget (fixed bills counted in full).`}
-              </div>
-            )}
-            {forecastWaiting && (
-              <div className="insight-line">🔮 The month-end forecast appears after day 5 of the cycle.</div>
-            )}
-          </div>
+          )}
+          {trendPct !== null && (
+            <div className={`insight-line ${trendPct > 15 ? "warn" : ""}`}>
+              {`${trendPct >= 0 ? "📈" : "📉"} ${
+                isPast
+                  ? `You spent ${fmt(totalSpentAll, currency)} in ${monthLabel(viewing)}`
+                  : `You've spent ${fmt(totalSpentAll, currency)} so far this cycle`
+              } — ${Math.abs(trendPct)}% ${trendPct >= 0 ? "more" : "less"} than you spent in ${monthLabel(prevMonth)} (${fmt(prevTotalSpent, currency)}).`}
+            </div>
+          )}
+          {trendLines.map((t) => (
+            <div key={t.id} className={`insight-line ${t.pct > 0 ? "warn" : ""}`}>
+              {`${t.pct > 0 ? "▲" : "▼"} ${t.name}: ${fmt(t.spent, currency)}${isPast ? "" : " so far"} — ${Math.abs(t.pct)}% ${t.pct > 0 ? "above" : "below"} your ${history.monthCount}-month average (${fmt(Math.round(t.avg), currency)}).`}
+            </div>
+          ))}
+          {forecastReady && (
+            <div className={`insight-line ${projDeltaPct > 0 ? "warn" : ""}`}>
+              {`🔮 At this pace you'll spend about ${fmt(projectedSpend, currency)} by the end of the cycle — ${
+                projDeltaPct >= 0 ? `${projDeltaPct}% over` : `${Math.abs(projDeltaPct)}% under`
+              } your ${fmt(spendBudget, currency)} budget (fixed bills counted in full).`}
+            </div>
+          )}
+          {forecastWaiting && (
+            <div className="insight-line">🔮 The month-end forecast appears after day 5 of the cycle.</div>
+          )}
         </div>
       </div>
+
+      <div style={{ height: 16 }} />
 
       <ExpenseBreakdown cats={cats} currency={currency} />
 
